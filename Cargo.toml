@@ -1,11 +1,11 @@
 [package]
 name = "ical_vcard"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 authors = ["Nicola Bruhin"]
 description = "parser and writer for the content line format used in vCard and iCalendar"
 readme = "README.md"
-repository = "https://github.com/darkfirezz/ical_vcard"
+repository = "https://codeberg.org/darkfire/ical_vcard"
 license = "MIT OR Apache-2.0"
 keywords = ["ical", "vcard", "parser"]
 categories = ["parser-implementations", "parsing"]
