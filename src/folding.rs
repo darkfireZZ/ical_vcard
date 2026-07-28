@@ -58,6 +58,7 @@ impl<R: Read> UnfoldingReader<R> {
             None,
             Cr,
             Crlf,
+            Lf,
         }
 
         self.buffer.clear();
@@ -67,6 +68,8 @@ impl<R: Read> UnfoldingReader<R> {
         if let Some(overflow) = self.overflow {
             if overflow == b'\r' {
                 state = State::Cr;
+            } else if overflow == b'\n' {
+                state = State::Lf;
             } else {
                 self.buffer.push(overflow);
             }
@@ -84,6 +87,8 @@ impl<R: Read> UnfoldingReader<R> {
                 State::None => {
                     if byte == b'\r' {
                         state = State::Cr;
+                    } else if byte == b'\n' {
+                        state = State::Lf;
                     } else {
                         self.buffer.push(byte);
                     }
@@ -99,7 +104,7 @@ impl<R: Read> UnfoldingReader<R> {
                         state = State::None;
                     }
                 }
-                State::Crlf => {
+                State::Crlf | State::Lf => {
                     if byte == b' ' || byte == b'\t' {
                         state = State::None;
                     } else {
@@ -114,7 +119,7 @@ impl<R: Read> UnfoldingReader<R> {
             self.buffer.push(b'\r');
         }
 
-        if !self.buffer.is_empty() || state == State::Crlf {
+        if !self.buffer.is_empty() || state == State::Crlf || state == State::Lf {
             Some(self.string_from_buffer())
         } else {
             None
@@ -234,49 +239,81 @@ mod tests {
 
         #[test]
         fn first_line_empty() {
-            let file = "\r\nsecond line is not empty";
+            let file_crlf = "\r\nsecond line is not empty";
+            let file_lf = "\nsecond line is not empty";
 
             let expected_line_1 = "";
             let expected_line_2 = "second line is not empty";
 
-            let mut reader = UnfoldingReader::new(file.as_bytes());
+            let mut reader_crlf = UnfoldingReader::new(file_crlf.as_bytes());
+            let mut reader_lf = UnfoldingReader::new(file_lf.as_bytes());
 
-            let actual_line_1 = reader.next_line().unwrap().unwrap().to_owned();
-            assert_eq!(actual_line_1, expected_line_1);
+            let actual_line_1_crlf = reader_crlf.next_line().unwrap().unwrap().to_owned();
+            let actual_line_1_lf = reader_lf.next_line().unwrap().unwrap().to_owned();
+            assert_eq!(actual_line_1_crlf, expected_line_1);
+            assert_eq!(actual_line_1_lf, expected_line_1);
 
-            let actual_line_2 = reader.next_line().unwrap().unwrap().to_owned();
-            assert_eq!(actual_line_2, expected_line_2);
+            let actual_line_2_crlf = reader_crlf.next_line().unwrap().unwrap().to_owned();
+            let actual_line_2_lf = reader_lf.next_line().unwrap().unwrap().to_owned();
+            assert_eq!(actual_line_2_crlf, expected_line_2);
+            assert_eq!(actual_line_2_lf, expected_line_2);
 
-            assert!(reader.next_line().is_none());
+            assert!(reader_crlf.next_line().is_none());
+            assert!(reader_lf.next_line().is_none());
         }
 
         #[test]
         fn just_newlines() {
             for num_lines in [0, 1, 2, 3, 4, 7, 14, 543, 2345] {
-                let file = "\r\n".repeat(num_lines);
-                let mut reader = UnfoldingReader::new(file.as_bytes());
+                let file_crlf = "\r\n".repeat(num_lines);
+                let file_lf = "\n".repeat(num_lines);
+                let mut reader_crlf = UnfoldingReader::new(file_crlf.as_bytes());
+                let mut reader_lf = UnfoldingReader::new(file_lf.as_bytes());
 
                 let mut counter = 0;
-                while let Some(next_line) = reader.next_line() {
+                while let Some(next_line) = reader_crlf.next_line() {
                     assert!(next_line.unwrap().is_empty());
                     counter += 1;
                 }
+                assert_eq!(counter, num_lines);
 
+                let mut counter = 0;
+                while let Some(next_line) = reader_lf.next_line() {
+                    assert!(next_line.unwrap().is_empty());
+                    counter += 1;
+                }
                 assert_eq!(counter, num_lines);
             }
         }
 
         #[test]
+        fn just_newlines_mixed() {
+            let file = "\r\n\n\r\r\n\n\r";
+            let expected = vec!["", "", "\r", "", "\r"];
+            let mut unfold = UnfoldingReader::new(file.as_bytes());
+            let mut unfolded = vec![];
+            while let Some(line) = unfold.next_line() {
+                unfolded.push(line.unwrap().to_string())
+            }
+            assert_eq!(unfolded, expected)
+        }
+        
+        #[test]
         fn single_line_spaces() {
             let expected = "NOTE:This is a long description that exists on a long line.";
 
-            let folded =
+            let folded_crlf =
                 "NOTE:This is a long descrip\r\n tion that\r\n  exists o\r\n n a long line.";
+            let folded_lf =
+                "NOTE:This is a long descrip\n tion that\n  exists o\n n a long line.";
 
-            let mut unfold = UnfoldingReader::new(folded.as_bytes());
+            let mut unfold_crlf = UnfoldingReader::new(folded_crlf.as_bytes());
+            let mut unfold_lf = UnfoldingReader::new(folded_lf.as_bytes());
 
-            assert_eq!(unfold.next_line().unwrap().unwrap(), expected);
-            assert!(unfold.next_line().is_none());
+            assert_eq!(unfold_crlf.next_line().unwrap().unwrap(), expected);
+            assert_eq!(unfold_lf.next_line().unwrap().unwrap(), expected);
+            assert!(unfold_crlf.next_line().is_none());
+            assert!(unfold_lf.next_line().is_none());
         }
 
         #[test]

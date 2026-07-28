@@ -46,9 +46,8 @@ mod folding;
 /// This implementation will unfold content lines correctly. Even if they were folded in the middle
 /// of a UTF-8 multi-byte character.
 ///
-// TODO also allow LF line breaks
-/// Only CRLF sequences are interpreted as linebreaks, both for unfolding and as indicator of the
-/// end of a content line.
+/// Both CRLF and LF sequences are interpreted as linebreaks, both for unfolding and as indicator
+/// of the end of a content line.
 ///
 /// # Example
 ///
