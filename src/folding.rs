@@ -91,6 +91,8 @@ impl<R: Read> UnfoldingReader<R> {
                 State::Cr => {
                     if byte == b'\n' {
                         state = State::Crlf;
+                    } else if byte == b'\r' {
+                        self.buffer.push(b'\r');
                     } else {
                         self.buffer.push(b'\r');
                         self.buffer.push(byte);
@@ -359,6 +361,19 @@ NOTE:And here goes another\r
             }
 
             assert_eq!(counter, expected_count);
+        }
+
+        #[test]
+        fn double_cr() {
+            let file = "\r\r\nxx";
+            let expected = vec!["\r", "xx",];
+
+            let mut unfold = UnfoldingReader::new(file.as_bytes());
+            let mut unfolded = vec![];
+            while let Some(line) = unfold.next_line() {
+                unfolded.push(line.unwrap().to_string())
+            }
+            assert_eq!(unfolded, expected)
         }
     }
 
