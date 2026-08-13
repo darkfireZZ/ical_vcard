@@ -293,19 +293,18 @@ mod tests {
             let mut unfold = UnfoldingReader::new(file.as_bytes());
             let mut unfolded = vec![];
             while let Some(line) = unfold.next_line() {
-                unfolded.push(line.unwrap().to_string())
+                unfolded.push(line.unwrap().to_string());
             }
-            assert_eq!(unfolded, expected)
+            assert_eq!(unfolded, expected);
         }
-        
+
         #[test]
         fn single_line_spaces() {
             let expected = "NOTE:This is a long description that exists on a long line.";
 
             let folded_crlf =
                 "NOTE:This is a long descrip\r\n tion that\r\n  exists o\r\n n a long line.";
-            let folded_lf =
-                "NOTE:This is a long descrip\n tion that\n  exists o\n n a long line.";
+            let folded_lf = "NOTE:This is a long descrip\n tion that\n  exists o\n n a long line.";
 
             let mut unfold_crlf = UnfoldingReader::new(folded_crlf.as_bytes());
             let mut unfold_lf = UnfoldingReader::new(folded_lf.as_bytes());
@@ -403,14 +402,14 @@ NOTE:And here goes another\r
         #[test]
         fn double_cr() {
             let file = "\r\r\nxx";
-            let expected = vec!["\r", "xx",];
+            let expected = vec!["\r", "xx"];
 
             let mut unfold = UnfoldingReader::new(file.as_bytes());
             let mut unfolded = vec![];
             while let Some(line) = unfold.next_line() {
-                unfolded.push(line.unwrap().to_string())
+                unfolded.push(line.unwrap().to_string());
             }
-            assert_eq!(unfolded, expected)
+            assert_eq!(unfolded, expected);
         }
     }
 
