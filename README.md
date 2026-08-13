@@ -22,6 +22,20 @@ convenience or all of the features a specialized iCalendar or vCard library coul
    escape rules for encoding double quotes and line breaks in parameter values.
  * No unsafe code
 
+## Deviations from the RFCs
+
+Output always conforms to the content line format. Content lines are always terminated by CRLF.
+
+Input is accepted more permissively. Every conformant file is parsed exactly as the RFCs specify,
+and some non-conformant files are accepted as well:
+
+ * A bare LF is accepted as a line break in addition to CRLF, both for unfolding and as the end of
+   a content line. [Section 3.1 of RFC 5545][rfc5545_sec3_1] and [section 3.2 of RFC
+   6350][rfc6350_sec3_2] specify CRLF. Accepting LF accepts strictly more input and does not change
+   how any conformant file is parsed.
+
+## Examples
+
 ### Example: Parsing Birthdays
 
 This example shows how to transform a vCard file into a [`HashMap`][hashmap] that maps names to
@@ -130,18 +144,6 @@ END:VCARD\r
 
 assert_eq!(vcard, expected);
 ```
-
-## Deviations from the RFCs
-
-Output always conforms to the content line format. Content lines are always terminated by CRLF.
-
-Input is accepted more permissively. Every conformant file is parsed exactly as the RFCs specify,
-and some non-conformant files are accepted as well:
-
- * A bare LF is accepted as a line break in addition to CRLF, both for unfolding and as the end of
-   a content line. [Section 3.1 of RFC 5545][rfc5545_sec3_1] and [section 3.2 of RFC
-   6350][rfc6350_sec3_2] specify CRLF. Accepting LF accepts strictly more input and does not change
-   how any conformant file is parsed.
 
 ## License
 
