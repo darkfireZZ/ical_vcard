@@ -25,9 +25,9 @@ use std::{
 /// # Security
 ///
 /// [`UnfoldingReader::next_line()`] reads the next line of the underlying [`Read`] into memory. If
-/// an [`UnfoldingReader`] is constructed from a [`Read`] that doesn't contain any (CRLF) line
-/// breaks and is sufficiently large (or infinite), attempting to read the next line will cause the
-/// heap to fill up completely.
+/// an [`UnfoldingReader`] is constructed from a [`Read`] that doesn't contain any line breaks and
+/// is sufficiently large (or infinite), attempting to read the next line will cause the heap to
+/// fill up completely.
 #[derive(Debug)]
 pub struct UnfoldingReader<R: Read> {
     reader: io::Bytes<R>,

@@ -16,7 +16,8 @@ convenience or all of the features a specialized iCalendar or vCard library coul
  * Content line writer / formatter
  * Conforms to [RFC 5545][rfc5545] and [RFC 6350][rfc6350]. In particular, the parser and the writer
    adhere to [section 3.1 of RFC5545][rfc5545_sec3_1] and [section 3 of RFC 6350][rfc6350_sec3],
-   which describe the content line format.
+   which describe the content line format. The parser additionally accepts some input that the RFCs
+   do not allow, see "Deviations from the RFCs" below.
  * Conforms to [RFC 6868][rfc6868], which updates [RFC 5545][rfc5545] and [RFC 6350][rfc6350] with
    escape rules for encoding double quotes and line breaks in parameter values.
  * No unsafe code
@@ -130,6 +131,18 @@ END:VCARD\r
 assert_eq!(vcard, expected);
 ```
 
+## Deviations from the RFCs
+
+Output always conforms to the content line format. Content lines are always terminated by CRLF.
+
+Input is accepted more permissively. Every conformant file is parsed exactly as the RFCs specify,
+and some non-conformant files are accepted as well:
+
+ * A bare LF is accepted as a line break in addition to CRLF, both for unfolding and as the end of
+   a content line. [Section 3.1 of RFC 5545][rfc5545_sec3_1] and [section 3.2 of RFC
+   6350][rfc6350_sec3_2] specify CRLF. Accepting LF accepts strictly more input and does not change
+   how any conformant file is parsed.
+
 ## License
 
 This project is licensed under the [MIT License](./LICENSE-MIT) or
@@ -150,5 +163,6 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 [rfc5545_sec3_1]: https://www.rfc-editor.org/rfc/rfc5545#section-3.1
 [rfc6350]: https://www.rfc-editor.org/rfc/rfc6350
 [rfc6350_sec3]: https://www.rfc-editor.org/rfc/rfc6350#section-3
+[rfc6350_sec3_2]: https://www.rfc-editor.org/rfc/rfc6350#section-3.2
 [rfc6868]: https://www.rfc-editor.org/rfc/rfc6868
 [write]: https://doc.rust-lang.org/stable/std/io/trait.Write.html
