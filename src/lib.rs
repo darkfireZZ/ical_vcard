@@ -19,6 +19,8 @@
 #![allow(clippy::module_name_repetitions, reason = "Occasionally useful")]
 #![allow(clippy::too_many_lines, reason = "This is not bad in my opinion")]
 
+pub use crate::folding::DEFAULT_MAX_LINE_LENGTH;
+
 use {
     crate::folding::{FoldingWriter, UnfoldingReader},
     std::{
@@ -48,6 +50,21 @@ mod folding;
 ///
 /// Both CRLF and LF sequences are interpreted as linebreaks, both for unfolding and as indicator
 /// of the end of a content line.
+///
+/// # Security
+///
+/// A content line is read into memory in full, so the length of a line is bounded by
+/// [`Parser::max_line_length()`], which defaults to [`DEFAULT_MAX_LINE_LENGTH`]. Everything else
+/// the [`Parser`] allocates is derived from a single content line, so this limit bounds the memory
+/// used to parse an input of any size.
+///
+/// This rejects content lines that the RFCs allow, since they place no limit on the length of a
+/// content line. Raise the limit if the input is trusted and contains large properties, such as an
+/// inline `PHOTO` or `ATTACH`.
+///
+/// A content line that exceeds the limit ends the iteration: the [`Parser`] yields
+/// [`ParseError::LineTooLong`] once and nothing afterwards. Resuming at the start of the next
+/// content line is not implemented.
 ///
 /// # Example
 ///
@@ -90,9 +107,22 @@ pub struct Parser<R: Read> {
 
 impl<R: Read> Parser<R> {
     /// Creates a new [`Parser`].
+    ///
+    /// The maximum line length defaults to [`DEFAULT_MAX_LINE_LENGTH`].
     pub fn new(reader: R) -> Self {
         Self {
             unfolder: UnfoldingReader::new(reader),
+        }
+    }
+
+    /// Sets the maximum length in bytes of a single content line, after unfolding.
+    ///
+    /// Defaults to [`DEFAULT_MAX_LINE_LENGTH`]. Pass [`usize::MAX`] to lift the limit, which
+    /// restores unbounded memory use. See [Security](Parser#security) for more information.
+    #[must_use]
+    pub fn max_line_length(self, max_line_length: usize) -> Self {
+        Self {
+            unfolder: self.unfolder.max_line_length(max_line_length),
         }
     }
 }
@@ -104,18 +134,27 @@ impl<R: Read> Iterator for Parser<R> {
             Ok(next_line) => {
                 Some(Contentline::parse(next_line).map_err(ParseError::InvalidContentline))
             }
-            Err(err) => Some(Err(ParseError::IoError(err))),
+            Err(err) => Some(Err(err)),
         }
     }
 }
 
 /// The error type returned if parsing fails.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum ParseError {
     /// An IO error occurred while parsing.
     IoError(io::Error),
     /// An invalid content line was encountered.
     InvalidContentline(ParseContentlineError),
+    /// A content line was longer than the maximum line length.
+    ///
+    /// The [`Parser`] yields no further items after this error. See
+    /// [`Parser::max_line_length()`].
+    LineTooLong {
+        /// The limit that was exceeded.
+        limit: usize,
+    },
 }
 
 impl Display for ParseError {
@@ -123,6 +162,9 @@ impl Display for ParseError {
         match self {
             Self::IoError(err) => Display::fmt(err, f),
             Self::InvalidContentline(err) => Display::fmt(err, f),
+            Self::LineTooLong { limit } => {
+                write!(f, "content line longer than the limit of {limit} bytes")
+            }
         }
     }
 }
@@ -1376,7 +1418,20 @@ const fn is_identifier_char(c: u8) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::{Contentline, Parser};
+    use crate::{Contentline, ParseError, Parser};
+
+    /// Verifies that a content line over the limit is reported and ends the iteration.
+    #[test]
+    fn line_too_long_stops_the_parser() {
+        let file = format!("A:{}\r\nB:2\r\n", "x".repeat(100));
+        let mut parser = Parser::new(file.as_bytes()).max_line_length(20);
+
+        assert!(matches!(
+            parser.next(),
+            Some(Err(ParseError::LineTooLong { limit: 20 }))
+        ));
+        assert!(parser.next().is_none());
+    }
 
     /// Verifies that equality is reflexive.
     #[test]

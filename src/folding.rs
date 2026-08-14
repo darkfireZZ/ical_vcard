@@ -6,10 +6,131 @@
 //! [rfc5545sec3_1]: https://www.rfc-editor.org/rfc/rfc5545#section-3.1
 //! [rfc6350sec3_2]: https://www.rfc-editor.org/rfc/rfc6350#section-3.2
 
-use std::{
-    io::{self, Read, Write},
-    str,
+use {
+    crate::ParseError,
+    std::{
+        cmp,
+        io::{self, Read, Write},
+        str,
+    },
 };
+
+/// The default maximum length of an unfolded line, in bytes.
+///
+/// Chosen to sit comfortably above any legitimate content line, including the base64 payload of an
+/// inline `PHOTO` or `ATTACH` property, while still bounding the memory that a hostile input can
+/// make the parser allocate. Override it with
+/// [`Parser::max_line_length()`](crate::Parser::max_line_length).
+pub const DEFAULT_MAX_LINE_LENGTH: usize = 16 * 1024 * 1024;
+
+/// The capacity that the line buffer grows to on its first allocation.
+const MIN_BUFFER_CAPACITY: usize = 64;
+
+/// Indicates that a line did not fit within [`LineBuffer::max_line_length`].
+#[derive(Debug)]
+struct LineTooLong {
+    limit: usize,
+}
+
+impl From<LineTooLong> for ParseError {
+    fn from(err: LineTooLong) -> Self {
+        Self::LineTooLong { limit: err.limit }
+    }
+}
+
+/// The buffer that an unfolded line is read into.
+///
+/// Bounds its own length, so that reading a line uses an amount of memory that does not depend on
+/// the size of the input.
+#[derive(Debug)]
+struct LineBuffer {
+    buffer: Vec<u8>,
+    max_line_length: usize,
+    /// Latches once a push exceeded `max_line_length`.
+    ///
+    /// [`LineBuffer::clear()`] deliberately does not reset this. Once a line has been cut short,
+    /// the reader gives up rather than resuming at the start of the next one. Resuming would be
+    /// possible, by discarding bytes until the next line break, but it is not implemented.
+    exceeded: bool,
+}
+
+impl LineBuffer {
+    fn new(max_line_length: usize) -> Self {
+        Self {
+            buffer: Vec::new(),
+            max_line_length,
+            exceeded: false,
+        }
+    }
+
+    /// Appends `byte` to the buffer.
+    ///
+    /// Capacity grows in doubling steps clamped to `max_line_length`, so the buffer never requests
+    /// more capacity than the limit permits. The limit check sits on the growth path rather than
+    /// on every push, so it costs one comparison per byte and stops firing once the capacity has
+    /// settled.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the buffer already holds `max_line_length` bytes.
+    fn push(&mut self, byte: u8) -> Result<(), LineTooLong> {
+        if self.buffer.len() == self.buffer.capacity() {
+            if self.buffer.len() >= self.max_line_length {
+                self.exceeded = true;
+                return Err(LineTooLong {
+                    limit: self.max_line_length,
+                });
+            }
+
+            let target = cmp::min(
+                self.max_line_length,
+                cmp::max(
+                    self.buffer.capacity().saturating_mul(2),
+                    MIN_BUFFER_CAPACITY,
+                ),
+            );
+            self.buffer.reserve_exact(target - self.buffer.len());
+        }
+
+        self.buffer.push(byte);
+        Ok(())
+    }
+
+    /// Empties the buffer, keeping its capacity and its `exceeded` flag.
+    fn clear(&mut self) {
+        self.buffer.clear();
+    }
+
+    /// Changes the limit, dropping the allocation so that the capacity cannot outlive a lower
+    /// limit.
+    ///
+    /// Discarding the buffered bytes is safe because [`UnfoldingReader::read_line()`] clears the
+    /// buffer before filling it, so between two calls the contents are the previously returned
+    /// line and no longer needed. The `exceeded` flag is deliberately kept, since a reader that
+    /// has given up must not come back to life when the limit is changed.
+    fn set_max_line_length(&mut self, max_line_length: usize) {
+        self.buffer = Vec::new();
+        self.max_line_length = max_line_length;
+    }
+
+    fn is_empty(&self) -> bool {
+        self.buffer.is_empty()
+    }
+
+    /// Whether a line has exceeded `max_line_length`, which makes the buffer permanently unusable.
+    fn has_exceeded(&self) -> bool {
+        self.exceeded
+    }
+
+    /// Returns the buffered line.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the buffered bytes are not valid UTF-8.
+    fn as_str(&self) -> Result<&str, str::Utf8Error> {
+        str::from_utf8(&self.buffer)
+    }
+}
 
 /// Unfolding implementation.
 ///
@@ -24,35 +145,78 @@ use std::{
 ///
 /// # Security
 ///
-/// [`UnfoldingReader::next_line()`] reads the next line of the underlying [`Read`] into memory. If
-/// an [`UnfoldingReader`] is constructed from a [`Read`] that doesn't contain any line breaks and
-/// is sufficiently large (or infinite), attempting to read the next line will cause the heap to
-/// fill up completely.
+/// [`UnfoldingReader::next_line()`] reads an entire unfolded line into memory, so the length of a
+/// line is bounded by [`UnfoldingReader::max_line_length()`]. The buffer never requests more
+/// capacity than that limit, which bounds the memory held by an [`UnfoldingReader`].
+///
+/// A line that exceeds the limit ends the reader: it reports [`ParseError::LineTooLong`] once and
+/// yields nothing afterwards. Resuming at the start of the next line would be possible, by
+/// discarding bytes until the next line break, but it is not implemented.
 #[derive(Debug)]
 pub struct UnfoldingReader<R: Read> {
     reader: io::Bytes<R>,
-    buffer: Vec<u8>,
+    buffer: LineBuffer,
     overflow: Option<u8>,
 }
 
 impl<R: Read> UnfoldingReader<R> {
     /// Creates a new [`UnfoldingReader`].
+    ///
+    /// The maximum line length defaults to [`DEFAULT_MAX_LINE_LENGTH`].
     pub fn new(reader: R) -> Self {
         Self {
             reader: reader.bytes(),
-            buffer: Vec::new(),
+            buffer: LineBuffer::new(DEFAULT_MAX_LINE_LENGTH),
             overflow: None,
         }
+    }
+
+    /// Sets the maximum length in bytes of a single unfolded line.
+    ///
+    /// Defaults to [`DEFAULT_MAX_LINE_LENGTH`]. Pass [`usize::MAX`] to lift the limit, which
+    /// restores unbounded memory use. See [Security](UnfoldingReader#security) for more
+    /// information.
+    #[must_use]
+    pub fn max_line_length(mut self, max_line_length: usize) -> Self {
+        self.buffer.set_max_line_length(max_line_length);
+        self
     }
 }
 
 impl<R: Read> UnfoldingReader<R> {
     /// Reads and returns the next line
     ///
+    /// Returns [`None`] once the input is exhausted, and also once a line has exceeded
+    /// [`UnfoldingReader::max_line_length()`].
+    ///
     /// # Errors
     ///
-    /// Fails if the underlying [`Read`] returns an error or if invalid UTF-8 is encountered.
-    pub fn next_line(&mut self) -> Option<Result<&str, io::Error>> {
+    /// Fails if the underlying [`Read`] returns an error, if invalid UTF-8 is encountered, or if a
+    /// line is longer than [`UnfoldingReader::max_line_length()`].
+    pub fn next_line(&mut self) -> Option<Result<&str, ParseError>> {
+        if self.buffer.has_exceeded() {
+            return None;
+        }
+
+        match self.read_line() {
+            Ok(true) => Some(self.buffer.as_str().map_err(|err| {
+                ParseError::IoError(io::Error::new(io::ErrorKind::InvalidData, err))
+            })),
+            Ok(false) => None,
+            Err(err) => Some(Err(err)),
+        }
+    }
+
+    /// Reads the next unfolded line into the buffer.
+    ///
+    /// Returns whether a line was read. A line was read even if it is empty, so this is not the
+    /// same as the buffer being non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the underlying [`Read`] returns an error, or if the line is longer than the
+    /// maximum line length.
+    fn read_line(&mut self) -> Result<bool, ParseError> {
         #[derive(Eq, PartialEq)]
         enum State {
             None,
@@ -77,10 +241,7 @@ impl<R: Read> UnfoldingReader<R> {
         let overflow = self.overflow.take().map(Ok);
 
         for byte in overflow.into_iter().chain(&mut self.reader) {
-            let byte = match byte {
-                Ok(byte) => byte,
-                Err(err) => return Some(Err(err)),
-            };
+            let byte = byte.map_err(ParseError::IoError)?;
 
             match state {
                 State::None => {
@@ -90,7 +251,7 @@ impl<R: Read> UnfoldingReader<R> {
                         state = State::Terminated;
                         terminated = true;
                     } else {
-                        self.buffer.push(byte);
+                        self.buffer.push(byte)?;
                     }
                 }
                 State::Cr => {
@@ -98,10 +259,10 @@ impl<R: Read> UnfoldingReader<R> {
                         state = State::Terminated;
                         terminated = true;
                     } else if byte == b'\r' {
-                        self.buffer.push(b'\r');
+                        self.buffer.push(b'\r')?;
                     } else {
-                        self.buffer.push(b'\r');
-                        self.buffer.push(byte);
+                        self.buffer.push(b'\r')?;
+                        self.buffer.push(byte)?;
                         state = State::None;
                     }
                 }
@@ -110,26 +271,17 @@ impl<R: Read> UnfoldingReader<R> {
                         state = State::None;
                     } else {
                         self.overflow = Some(byte);
-                        return Some(self.string_from_buffer());
+                        return Ok(true);
                     }
                 }
             }
         }
 
         if state == State::Cr {
-            self.buffer.push(b'\r');
+            self.buffer.push(b'\r')?;
         }
 
-        if !self.buffer.is_empty() || terminated {
-            Some(self.string_from_buffer())
-        } else {
-            None
-        }
-    }
-
-    /// Helper function that creates a string from the buffer and returns it.
-    fn string_from_buffer(&self) -> io::Result<&str> {
-        str::from_utf8(&self.buffer).map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err))
+        Ok(!self.buffer.is_empty() || terminated)
     }
 }
 
@@ -231,7 +383,7 @@ fn floor_char_boundary(s: &str, index: usize) -> usize {
 #[cfg(test)]
 mod tests {
     mod unfold {
-        use crate::folding::UnfoldingReader;
+        use crate::{folding::UnfoldingReader, ParseError};
 
         #[test]
         fn empty() {
@@ -411,6 +563,75 @@ NOTE:And here goes another\r
                 unfolded.push(line.unwrap().to_string());
             }
             assert_eq!(unfolded, expected);
+        }
+
+        /// A line at the limit is still returned. Only a longer one is rejected.
+        #[test]
+        fn line_at_max_line_length() {
+            let file = format!("{}\r\n", "a".repeat(10));
+            let mut unfold = UnfoldingReader::new(file.as_bytes()).max_line_length(10);
+
+            assert_eq!(unfold.next_line().unwrap().unwrap(), "a".repeat(10));
+            assert!(unfold.next_line().is_none());
+        }
+
+        /// Exceeding the limit is reported once, after which the reader yields nothing. The rest
+        /// of the line cannot be skipped without reading an unbounded number of bytes.
+        #[test]
+        fn line_over_max_line_length_is_terminal() {
+            let file = "a".repeat(100);
+            let mut unfold = UnfoldingReader::new(file.as_bytes()).max_line_length(10);
+
+            assert!(matches!(
+                unfold.next_line(),
+                Some(Err(ParseError::LineTooLong { limit: 10 }))
+            ));
+            assert!(unfold.next_line().is_none());
+            assert!(unfold.next_line().is_none());
+        }
+
+        /// The limit applies to the unfolded length. A logical line assembled from many short
+        /// physical lines is bounded just the same.
+        #[test]
+        fn max_line_length_applies_after_unfolding() {
+            let mut file = String::from("aaaaaaaaaa");
+            for _ in 0..19 {
+                file.push_str("\r\n aaaaaaaaaa");
+            }
+            file.push_str("\r\n");
+
+            let mut unfold = UnfoldingReader::new(file.as_bytes()).max_line_length(50);
+
+            assert!(matches!(
+                unfold.next_line(),
+                Some(Err(ParseError::LineTooLong { limit: 50 }))
+            ));
+        }
+
+        /// Changing the limit must not revive a reader that has already given up.
+        #[test]
+        fn max_line_length_does_not_reset_exceeded() {
+            let file = "a".repeat(100);
+            let mut unfold = UnfoldingReader::new(file.as_bytes()).max_line_length(10);
+
+            assert!(matches!(
+                unfold.next_line(),
+                Some(Err(ParseError::LineTooLong { limit: 10 }))
+            ));
+
+            let mut unfold = unfold.max_line_length(1000);
+            assert!(unfold.next_line().is_none());
+        }
+
+        /// The limit counts unfolded content, so a folded line whose content sits exactly at the
+        /// limit is still returned, no matter how many physical lines it is spread over.
+        #[test]
+        fn folded_line_at_max_line_length() {
+            let file = "a\r\n\t".repeat(10);
+            let mut unfold = UnfoldingReader::new(file.as_bytes()).max_line_length(10);
+
+            assert_eq!(unfold.next_line().unwrap().unwrap(), "a".repeat(10));
+            assert!(unfold.next_line().is_none());
         }
 
         /// A file may end with a fold marker whose continuation is empty. The line that the

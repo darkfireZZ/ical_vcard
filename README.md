@@ -16,8 +16,8 @@ convenience or all of the features a specialized iCalendar or vCard library coul
  * Content line writer / formatter
  * Conforms to [RFC 5545][rfc5545] and [RFC 6350][rfc6350]. In particular, the parser and the writer
    adhere to [section 3.1 of RFC5545][rfc5545_sec3_1] and [section 3 of RFC 6350][rfc6350_sec3],
-   which describe the content line format. The parser additionally accepts some input that the RFCs
-   do not allow, see "Deviations from the RFCs" below.
+   which describe the content line format. The parser deviates from this, see "Deviations from the
+   RFCs" below.
  * Conforms to [RFC 6868][rfc6868], which updates [RFC 5545][rfc5545] and [RFC 6350][rfc6350] with
    escape rules for encoding double quotes and line breaks in parameter values.
  * No unsafe code
@@ -26,13 +26,17 @@ convenience or all of the features a specialized iCalendar or vCard library coul
 
 Output always conforms to the content line format. Content lines are always terminated by CRLF.
 
-Input is accepted more permissively. Every conformant file is parsed exactly as the RFCs specify,
-and some non-conformant files are accepted as well:
+Input is accepted more permissively than the RFCs specify, with one deliberate exception that is
+stricter:
 
  * A bare LF is accepted as a line break in addition to CRLF, both for unfolding and as the end of
    a content line. [Section 3.1 of RFC 5545][rfc5545_sec3_1] and [section 3.2 of RFC
    6350][rfc6350_sec3_2] specify CRLF. Accepting LF accepts strictly more input and does not change
    how any conformant file is parsed.
+ * The length of a content line, after unfolding, is limited. The RFCs place no limit on it, so a
+   conformant file whose content lines are long enough is rejected rather than parsed. The limit
+   exists to bound the memory that an untrusted input can make the parser allocate, and it can be
+   raised or lifted with `Parser::max_line_length()`.
 
 ## Examples
 
