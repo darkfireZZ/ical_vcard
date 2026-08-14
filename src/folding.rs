@@ -56,20 +56,27 @@ impl<R: Read> UnfoldingReader<R> {
         #[derive(Eq, PartialEq)]
         enum State {
             None,
+            /// A CR was read, but it is not yet known whether it terminates a line. It does if the
+            /// next byte is an LF, otherwise it is line content.
             Cr,
-            Crlf,
-            Lf,
+            /// The bytes just read terminated a line, either as CRLF or as a lone LF.
+            Terminated,
         }
 
         self.buffer.clear();
 
         let mut state = State::None;
+        // Whether a line terminator was consumed during this call. This cannot be recovered from
+        // `state` alone: unfolding resets the state to `State::None`, so a line that ends in a
+        // terminator followed by a fold marker would otherwise look like it never ended.
+        let mut terminated = false;
 
         if let Some(overflow) = self.overflow {
             if overflow == b'\r' {
                 state = State::Cr;
             } else if overflow == b'\n' {
-                state = State::Lf;
+                state = State::Terminated;
+                terminated = true;
             } else {
                 self.buffer.push(overflow);
             }
@@ -88,14 +95,16 @@ impl<R: Read> UnfoldingReader<R> {
                     if byte == b'\r' {
                         state = State::Cr;
                     } else if byte == b'\n' {
-                        state = State::Lf;
+                        state = State::Terminated;
+                        terminated = true;
                     } else {
                         self.buffer.push(byte);
                     }
                 }
                 State::Cr => {
                     if byte == b'\n' {
-                        state = State::Crlf;
+                        state = State::Terminated;
+                        terminated = true;
                     } else if byte == b'\r' {
                         self.buffer.push(b'\r');
                     } else {
@@ -104,7 +113,7 @@ impl<R: Read> UnfoldingReader<R> {
                         state = State::None;
                     }
                 }
-                State::Crlf | State::Lf => {
+                State::Terminated => {
                     if byte == b' ' || byte == b'\t' {
                         state = State::None;
                     } else {
@@ -119,7 +128,7 @@ impl<R: Read> UnfoldingReader<R> {
             self.buffer.push(b'\r');
         }
 
-        if !self.buffer.is_empty() || state == State::Crlf || state == State::Lf {
+        if !self.buffer.is_empty() || terminated {
             Some(self.string_from_buffer())
         } else {
             None
@@ -410,6 +419,22 @@ NOTE:And here goes another\r
                 unfolded.push(line.unwrap().to_string());
             }
             assert_eq!(unfolded, expected);
+        }
+
+        /// A file may end with a fold marker whose continuation is empty. The line that the
+        /// marker continues still exists, even if unfolding leaves it empty.
+        #[test]
+        fn trailing_fold_marker() {
+            let expected = vec!["a", ""];
+
+            for file in ["a\n\n ", "a\r\n\r\n ", "a\n\n\t", "a\r\n\r\n\t"] {
+                let mut unfold = UnfoldingReader::new(file.as_bytes());
+                let mut unfolded = vec![];
+                while let Some(line) = unfold.next_line() {
+                    unfolded.push(line.unwrap().to_string());
+                }
+                assert_eq!(unfolded, expected, "unexpected unfolding of {file:?}");
+            }
         }
     }
 

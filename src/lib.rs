@@ -1376,7 +1376,7 @@ const fn is_identifier_char(c: u8) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::Contentline;
+    use crate::{Contentline, Parser};
 
     /// Verifies that equality is reflexive.
     #[test]
@@ -1385,6 +1385,18 @@ mod tests {
             .parse::<Contentline>()
             .unwrap();
         assert_eq!(line, line);
+    }
+
+    /// Verifies that a fold marker at the end of a file does not swallow the line it continues.
+    /// That line is empty here, and an empty line is not a valid content line, so it has to
+    /// surface as an error instead of being silently dropped.
+    #[test]
+    fn trailing_fold_marker_is_not_swallowed() {
+        let parsed = Parser::new("A:1\r\n\r\n ".as_bytes()).collect::<Vec<_>>();
+
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].as_ref().unwrap().name(), "A");
+        assert!(parsed[1].is_err());
     }
 
     mod case_sensitivity {
