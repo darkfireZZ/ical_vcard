@@ -71,20 +71,12 @@ impl<R: Read> UnfoldingReader<R> {
         // terminator followed by a fold marker would otherwise look like it never ended.
         let mut terminated = false;
 
-        if let Some(overflow) = self.overflow {
-            if overflow == b'\r' {
-                state = State::Cr;
-            } else if overflow == b'\n' {
-                state = State::Terminated;
-                terminated = true;
-            } else {
-                self.buffer.push(overflow);
-            }
+        // The byte that ended the previous line was already read from the reader. Replaying it in
+        // front of the remaining bytes lets it go through the same classification as every other
+        // byte.
+        let overflow = self.overflow.take().map(Ok);
 
-            self.overflow = None;
-        }
-
-        for byte in &mut self.reader {
+        for byte in overflow.into_iter().chain(&mut self.reader) {
             let byte = match byte {
                 Ok(byte) => byte,
                 Err(err) => return Some(Err(err)),
