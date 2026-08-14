@@ -1,0 +1,11 @@
+#!/bin/sh
+#
+# Runs the full check suite before a commit is created.
+#
+# Enable with: git config core.hooksPath .githooks
+# Bypass with: git commit --no-verify
+#
+# Note that the checks see the working tree, not the staged snapshot, so they do not describe the
+# commit being created if there are unstaged changes.
+
+exec "$(git rev-parse --show-toplevel)/check.sh"
