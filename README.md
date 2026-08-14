@@ -38,6 +38,12 @@ stricter:
    exists to bound the memory that an untrusted input can make the parser allocate, and it can be
    raised or lifted with `Parser::max_line_length()`.
 
+## Contributing
+
+Contributions are very welcome and much appreciated, whether that is a bug report, a question, a
+documentation fix, or a change to the code. See [CONTRIBUTING.md][contributing] for how to
+build the crate and run its checks.
+
 ## Examples
 
 ### Example: Parsing Birthdays
@@ -148,12 +154,6 @@ END:VCARD\r
 
 assert_eq!(vcard, expected);
 ```
-
-## Contributing
-
-Contributions are very welcome and much appreciated, whether that is a bug report, a question, a
-documentation fix, or a change to the code. See [CONTRIBUTING.md][contributing] for how to
-build the crate and run its checks.
 
 ## License
 
