@@ -6,8 +6,8 @@ appreciated. If you are unsure whether an idea fits, open an issue and ask. That
 
 ## Setting up
 
-You need [rustup]. The toolchain is pinned in `rust-toolchain.toml` and rustup installs it on
-demand, so there is nothing else to set up.
+You need [rustup]. The toolchain is pinned in [rust-toolchain.toml](./rust-toolchain.toml) and
+rustup installs it on demand, so there is nothing else to set up.
 
 ## Running the checks
 
@@ -35,7 +35,8 @@ items is checked too, including the links inside it.
 
 `cargo test` is deliberately not reproducible. The property tests draw a fresh random seed on every
 run, which is what makes them worth having. When a run discovers a failing case, proptest records
-it under `proptest-regressions/`; please include those files in your change so the case is kept.
+it under [proptest-regressions/](./proptest-regressions); please include those files in your change
+so the case is kept.
 
 ## Changelog
 
