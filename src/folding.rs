@@ -46,7 +46,8 @@ impl From<LineTooLong> for ParseError {
 struct LineBuffer {
     buffer: Vec<u8>,
     max_line_length: usize,
-    /// Latches once a push exceeded `max_line_length`.
+    /// Latches once a push exceeded `max_line_length`, after which the buffer holds no allocation
+    /// and refuses every push.
     ///
     /// [`LineBuffer::clear()`] deliberately does not reset this. Once a line has been cut short,
     /// the reader gives up rather than resuming at the start of the next one. Resuming would be
@@ -70,13 +71,19 @@ impl LineBuffer {
     /// on every push, so it costs one comparison per byte and stops firing once the capacity has
     /// settled.
     ///
+    /// Once the limit has been exceeded the allocation is released, because the line that was cut
+    /// short is never read again. Freeing it leaves the buffer empty, which means every later push
+    /// takes the growth path and is refused there, so the buffer cannot start filling up again.
+    ///
     /// # Errors
     ///
-    /// Fails if the buffer already holds `max_line_length` bytes.
+    /// Fails if the buffer already holds `max_line_length` bytes, or if a previous push already
+    /// exceeded the limit.
     fn push(&mut self, byte: u8) -> Result<(), LineTooLong> {
         if self.buffer.len() == self.buffer.capacity() {
-            if self.buffer.len() >= self.max_line_length {
+            if self.exceeded || self.buffer.len() >= self.max_line_length {
                 self.exceeded = true;
+                self.buffer = Vec::new();
                 return Err(LineTooLong {
                     limit: self.max_line_length,
                 });
