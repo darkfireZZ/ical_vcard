@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-08-14
+
 ### Added
 
 - A bare LF is accepted as a line break in addition to CRLF, both for unfolding and as the end of
@@ -66,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases before 0.4.0 predate this changelog and are not documented here. See the
 [commit history](https://codeberg.org/darkfire/ical_vcard/commits/branch/main).
 
-[unreleased]: https://codeberg.org/darkfire/ical_vcard/compare/v0.4.1...main
+[unreleased]: https://codeberg.org/darkfire/ical_vcard/compare/v0.5.0...main
+[0.5.0]: https://codeberg.org/darkfire/ical_vcard/compare/v0.4.1...v0.5.0
 [0.4.1]: https://codeberg.org/darkfire/ical_vcard/compare/v0.4.0...v0.4.1
 [0.4.0]: https://codeberg.org/darkfire/ical_vcard/compare/v0.3.0...v0.4.0
