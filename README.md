@@ -149,6 +149,12 @@ END:VCARD\r
 assert_eq!(vcard, expected);
 ```
 
+## Contributing
+
+Contributions are very welcome and much appreciated, whether that is a bug report, a question, a
+documentation fix, or a change to the code. See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to
+build the crate and run its checks.
+
 ## License
 
 This project is licensed under the [MIT License](./LICENSE-MIT) or
