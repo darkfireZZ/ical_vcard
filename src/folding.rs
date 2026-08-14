@@ -170,6 +170,11 @@ impl<R: Read> UnfoldingReader<R> {
     /// Creates a new [`UnfoldingReader`].
     ///
     /// The maximum line length defaults to [`DEFAULT_MAX_LINE_LENGTH`].
+    #[allow(
+        clippy::unbuffered_bytes,
+        reason = "Buffering is left to the caller, who knows whether the reader needs it. Both \
+                  `Parser` and `Writer` document this."
+    )]
     pub fn new(reader: R) -> Self {
         Self {
             reader: reader.bytes(),
@@ -388,6 +393,11 @@ fn floor_char_boundary(s: &str, index: usize) -> usize {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "A test that unwraps a value it expects to be there fails by panicking, which is \
+              exactly what should happen"
+)]
 mod tests {
     mod unfold {
         use crate::{folding::UnfoldingReader, ParseError};
@@ -770,18 +780,18 @@ NOTE:And here goes another\r
     mod proptests {
         use {
             crate::{FoldingWriter, UnfoldingReader},
-            proptest::{prop_assert, prop_assert_eq, proptest},
+            proptest::{collection, prop_assert, prop_assert_eq, proptest},
             std::str,
         };
 
         /// A regex that will match any line that can be written by a [`FoldingWriter`].
         ///
         /// See [`FoldingWriter::write`] for more information.
-        const VALID_LINE: &'static str = r"(?:[^\p{C} ][\P{C}\t]*)?";
+        const VALID_LINE: &str = r"(?:[^\p{C} ][\P{C}\t]*)?";
 
         proptest! {
             #[test]
-            fn folding_is_correct(lines in proptest::collection::vec(VALID_LINE, 1..100)) {
+            fn folding_is_correct(lines in collection::vec(VALID_LINE, 1..100)) {
                 let written = {
                     let mut buffer = Vec::new();
                     let mut writer = FoldingWriter::new(&mut buffer);
@@ -810,7 +820,7 @@ NOTE:And here goes another\r
 
         proptest! {
             #[test]
-            fn fold_and_unfold_random(lines in proptest::collection::vec(VALID_LINE, 1..100)) {
+            fn fold_and_unfold_random(lines in collection::vec(VALID_LINE, 1..100)) {
                 let written = {
                     let mut buffer = Vec::new();
                     let mut writer = FoldingWriter::new(&mut buffer);

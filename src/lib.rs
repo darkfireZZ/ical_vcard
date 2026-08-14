@@ -1417,6 +1417,11 @@ const fn is_identifier_char(c: u8) -> bool {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::unwrap_used,
+    reason = "A test that unwraps a value it expects to be there fails by panicking, which is \
+              exactly what should happen"
+)]
 mod tests {
     use crate::{Contentline, ParseError, Parser};
 
@@ -1652,7 +1657,7 @@ TEST-GROUP.TEST-NAME;PARAM-1=param value 1;PARAM-2=\"param value of paramete\r
             let num_params = 15;
 
             let contentline = Contentline::new("NAME", "value")
-                .add_param("PARAM", iter::repeat("").take(num_params));
+                .add_param("PARAM", iter::repeat_n("", num_params));
 
             let expected = {
                 let mut expected = String::from("NAME;PARAM=");
