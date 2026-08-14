@@ -1,0 +1,11 @@
+# Pins the toolchain used to develop this crate.
+#
+# rustc, clippy, rustfmt and rustdoc all change their diagnostics between releases, so the checks
+# this project runs only produce the same result everywhere if the toolchain is fixed. rustup reads
+# this file automatically and installs the toolchain on demand.
+#
+# Bump the channel deliberately, and expect new clippy lints to surface when you do.
+[toolchain]
+channel = "1.90.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
