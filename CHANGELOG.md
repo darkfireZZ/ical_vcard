@@ -13,11 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a content line. The RFCs specify CRLF, so this accepts strictly more input without changing how
   any conformant file is parsed.
 - The length of a content line, after unfolding, is limited to `DEFAULT_MAX_LINE_LENGTH`. This
-  bounds the memory that an untrusted input can make the parser allocate, since every
-  other allocation is derived from a single content line. A longer line is reported as
-  `ParseError::LineTooLong`, after which the parser yields nothing further, because skipping the
-  rest of such a line would mean reading an unbounded number of bytes. Use
-  `Parser::max_line_length()` to raise the limit or, with `usize::MAX`, to lift it.
+  bounds the memory that an untrusted input can make the parser allocate, since every other
+  allocation is derived from a single content line. A longer line is reported as
+  `ParseError::LineTooLong`, after which the parser yields nothing further; it does not resume at
+  the start of the next content line. Use `Parser::max_line_length()` to raise the limit or, with
+  `usize::MAX`, to lift it.
 - A "Deviations from the RFCs" section in the readme, describing where the parser accepts more
   than the RFCs allow, and where it accepts less.
 
