@@ -167,12 +167,12 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-[contributing]: https://codeberg.org/darkfire/ical_vcard/src/branch/main/CONTRIBUTING.md
+[contributing]: https://github.com/darkfireZZ/ical_vcard/blob/main/CONTRIBUTING.md
 [crate]: #
 [hashmap]: https://doc.rust-lang.org/stable/std/collections/struct.HashMap.html
 [iterator]: https://doc.rust-lang.org/stable/std/iter/trait.Iterator.html
-[license_apache]: https://codeberg.org/darkfire/ical_vcard/src/branch/main/LICENSE-APACHE
-[license_mit]: https://codeberg.org/darkfire/ical_vcard/src/branch/main/LICENSE-MIT
+[license_apache]: https://github.com/darkfireZZ/ical_vcard/blob/main/LICENSE-APACHE
+[license_mit]: https://github.com/darkfireZZ/ical_vcard/blob/main/LICENSE-MIT
 [read]: https://doc.rust-lang.org/stable/std/io/trait.Read.html
 [rfc5545]: https://www.rfc-editor.org/rfc/rfc5545
 [rfc5545_sec3_1]: https://www.rfc-editor.org/rfc/rfc5545#section-3.1

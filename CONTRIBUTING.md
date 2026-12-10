@@ -46,7 +46,7 @@ not need one.
 
 ## Sending changes
 
-The repository lives at <https://codeberg.org/darkfire/ical_vcard>. Open a pull request there.
+The repository lives at <https://github.com/darkfireZZ/ical_vcard>. Open a pull request there.
 Commit messages are short and in the imperative mood, matching the existing history.
 
 [keep_a_changelog]: https://keepachangelog.com/en/1.1.0/

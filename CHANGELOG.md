@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The repository moved to GitHub.
+
 ## [0.5.0] - 2026-08-14
 
 ### Added
@@ -66,9 +70,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Earlier releases
 
 Releases before 0.4.0 predate this changelog and are not documented here. See the
-[commit history](https://codeberg.org/darkfire/ical_vcard/commits/branch/main).
+[commit history](https://github.com/darkfireZZ/ical_vcard/commits/main).
 
-[unreleased]: https://codeberg.org/darkfire/ical_vcard/compare/v0.5.0...main
-[0.5.0]: https://codeberg.org/darkfire/ical_vcard/compare/v0.4.1...v0.5.0
-[0.4.1]: https://codeberg.org/darkfire/ical_vcard/compare/v0.4.0...v0.4.1
-[0.4.0]: https://codeberg.org/darkfire/ical_vcard/compare/v0.3.0...v0.4.0
+[unreleased]: https://github.com/darkfireZZ/ical_vcard/compare/v0.5.0...main
+[0.5.0]: https://github.com/darkfireZZ/ical_vcard/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/darkfireZZ/ical_vcard/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/darkfireZZ/ical_vcard/compare/v0.3.0...v0.4.0
